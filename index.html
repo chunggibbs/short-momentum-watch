@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>短線動能漲幅前 30｜Gibbs Market Watch</title>
+  <style>
+    body { font-family: "Microsoft JhengHei", sans-serif; margin: 24px; background: #0f172a; color: #e2e8f0; }
+    .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .tabs button { padding: 8px 14px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; border-radius: 6px; cursor: pointer; }
+    .tabs button.active { background: #2563eb; border-color: #3b82f6; }
+    .meta { color: #94a3b8; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; }
+    th, td { border: 1px solid #334155; padding: 8px 10px; text-align: left; font-size: 14px; }
+    th { background: #0f172a; text-align: center; }
+    td.num, td.code { text-align: center; }
+    .repeat-3 { background: rgba(255, 230, 153, 0.22); }
+    .repeat-2 { background: rgba(255, 192, 203, 0.22); }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h2 style="margin:0;">短線動能漲幅前 30（量能 ≥ 500 張）</h2>
+      <div class="meta" id="meta">載入中...</div>
+    </div>
+    <div class="tabs">
+      <button data-period="1D" class="active">最近 1 天</button>
+      <button data-period="2D">最近 2 天</button>
+      <button data-period="3D">最近 3 天</button>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>股票代號</th>
+        <th>股票名稱</th>
+        <th>股價</th>
+        <th>累計漲跌幅</th>
+        <th>主產業</th>
+        <th>次產業</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <script>
+    const DATA_URL = "./data/short_momentum_top30.json";
+    let payload = null;
+    let currentPeriod = "1D";
+
+    function render() {
+      if (!payload) return;
+      const rows = (payload.periods && payload.periods[currentPeriod]) || [];
+      document.getElementById("meta").textContent =
+        `基準日：${payload.as_of || "-"}｜門檻：${(payload.min_volume || 500000).toLocaleString()} 股｜顯示：${currentPeriod}（${rows.length} 檔）`;
+      const tbody = document.getElementById("tbody");
+      tbody.innerHTML = rows.map(r => {
+        const rep = r.repeat_count || 1;
+        const cls = rep >= 3 ? "repeat-3" : (rep === 2 ? "repeat-2" : "");
+        const chg = Number(r["累計漲跌幅"]);
+        const chgText = Number.isFinite(chg) ? `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%` : "-";
+        return `<tr class="${cls}">
+          <td class="code">${r["股票代號"] ?? ""}</td>
+          <td>${r["股票名稱"] ?? ""}</td>
+          <td class="num">${r["股價"] ?? ""}</td>
+          <td class="num">${chgText}</td>
+          <td>${r["主產業"] ?? ""}</td>
+          <td>${r["次產業"] ?? ""}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    document.querySelectorAll(".tabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPeriod = btn.dataset.period;
+        render();
+      });
+    });
+
+    fetch(`${DATA_URL}?t=${Date.now()}`)
+      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+      .then(data => { payload = data; render(); })
+      .catch(err => { document.getElementById("meta").textContent = `讀取失敗：${err.message}`; });
+  </script>
+</body>
+</html>
